@@ -1,0 +1,14 @@
+# Advent of Code 2026 Solutions
+
+This year I solved the puzzles in Uiua, then also translated them to BQN.
+
+After the initial solutions (see the `original/` directory) I did some refactoring,
+sometimes with the help of LLMs (mainly Claude).
+
+The input is read from data files, except for Days 5 & 8.
+
+Notes:
+
+- *Day 6*: The rotation in Part 2 is based on observation (see notes in the original version).
+
+- *Day 7*: Solved first in [bash+]AWK+Julia.
