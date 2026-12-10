@@ -12,3 +12,7 @@ Notes:
 - *Day 6*: The rotation in Part 2 is based on observation (see notes in the original version).
 
 - *Day 7*: Solved first in [bash+]AWK+Julia.
+
+- *Day 10*: My solution depends on a guess on the count - I actually
+  experimented with different ones until I got to the expression in
+  the "original" version (which still runs for around 20 minutes).
