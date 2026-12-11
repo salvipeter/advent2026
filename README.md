@@ -16,3 +16,4 @@ Notes:
 - *Day 10*: My solution depends on a guess on the count - I actually
   experimented with different ones until I got to the expression in
   the "original" version (which still runs for around 20 minutes).
+  Refactored version (using different algorithms for k=2 and k>2 robots) runs under 2s.
