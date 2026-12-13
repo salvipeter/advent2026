@@ -17,6 +17,8 @@ Notes:
   experimented with different ones until I got to the expression in
   the "original" version (which still runs for around 20 minutes).
   Refactored version (using different algorithms for k=2 and k>2 robots) runs under 2s.
+  
+  - Check out also the game version in `extra/` (thanks to DeepSeek)
 
 - *Day 12*: This was a tough one to think about, but it shows the
   power of Uiua that even my initial working code was <20 lines long...

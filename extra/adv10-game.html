@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Robot Shelters — simultaneous maze puzzle</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0b1220; color: #e5e7eb;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  #app { display: flex; height: 100vh; height: 100dvh; }
+
+  /* ---------- side panel ---------- */
+  #panel {
+    width: 290px; flex: 0 0 auto;
+    padding: 16px 16px 28px;
+    background: #111a2e;
+    border-right: 1px solid #1f2b45;
+    overflow-y: auto;
+  }
+  #panel h1 { font-size: 18px; margin: 0 0 4px; letter-spacing: .3px; }
+  #panel .sub { font-size: 12px; line-height: 1.45; color: #8fa3c0; margin: 0 0 16px; }
+
+  .field { margin-bottom: 12px; }
+  .field > label {
+    display: block; font-size: 11px; text-transform: uppercase;
+    letter-spacing: .08em; color: #7d90ad; margin-bottom: 5px;
+  }
+  input[type="text"], input[type="number"], select {
+    width: 100%; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid #26324a; background: #0c1526; color: #e5e7eb;
+    font-size: 14px; font-family: inherit; outline: none;
+  }
+  input:focus, select:focus { border-color: #3b82f6; }
+
+  button {
+    font-family: inherit; font-size: 14px; cursor: pointer;
+    border-radius: 8px; border: 1px solid #26324a;
+    background: #17233c; color: #dbe4f0;
+    padding: 9px 12px; transition: background .12s, border-color .12s;
+  }
+  button:hover { background: #1e2d4d; }
+  button:active { transform: translateY(1px); }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; width: 100%; margin-bottom: 8px; }
+  button.primary:hover { background: #1d4ed8; }
+  #resetBtn { width: 100%; }
+
+  .stats {
+    display: flex; align-items: baseline; gap: 16px;
+    margin: 16px 0 12px; padding: 10px 12px;
+    background: #0c1526; border: 1px solid #1f2b45; border-radius: 10px;
+    font-size: 14px;
+  }
+  .stats b { font-size: 20px; color: #fff; }
+  .stats .par b { color: #93c5fd; }
+  .stats .grow { flex: 1 1 auto; }
+  .status { font-size: 12px; color: #4ade80; font-weight: 600; }
+  .status.win { color: #fbbf24; }
+
+  .coderow { display: flex; gap: 6px; }
+  .coderow input { flex: 1 1 auto; min-width: 0; font-size: 12px; font-family: ui-monospace, monospace; }
+  .coderow button { flex: 0 0 auto; padding: 8px 12px; font-size: 13px; }
+
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 46px);
+    gap: 6px; max-width: 210px; margin: 18px auto 6px;
+  }
+  .dpad button { font-size: 16px; padding: 0; }
+  .dpad .up    { grid-column: 2; grid-row: 1; }
+  .dpad .left  { grid-column: 1; grid-row: 2; }
+  .dpad .down  { grid-column: 2; grid-row: 2; }
+  .dpad .right { grid-column: 3; grid-row: 2; }
+
+  .hint { font-size: 11px; color: #6b7f9e; text-align: center; line-height: 1.5; margin: 8px 0 0; }
+
+  /* ---------- board ---------- */
+  #board {
+    flex: 1 1 auto; min-width: 0; min-height: 0;
+    display: flex; align-items: center; justify-content: center;
+    padding: 10px; overflow: hidden;
+  }
+  canvas {
+    display: block; border-radius: 6px;
+    box-shadow: 0 12px 40px rgba(0,0,0,.55);
+  }
+
+  @media (max-width: 780px) {
+    #app { flex-direction: column; }
+    #panel {
+      width: 100%; max-height: 46vh; border-right: none;
+      border-bottom: 1px solid #1f2b45; padding: 12px 14px 20px;
+    }
+    #panel .sub, .hint { display: none; }
+    .dpad { max-width: 180px; margin: 12px auto 0; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="panel">
+    <h1>Robot Shelters</h1>
+    <p class="sub">Every robot moves at the same time. Bring all of them onto their matching shelters in one shared sequence of moves. Shelters are placed far from their robots.</p>
+
+    <div class="field">
+      <label for="robots">Robots</label>
+      <input id="robots" type="number" min="1" max="8" step="1" value="4">
+    </div>
+
+    <div class="field">
+      <label for="size">Room size</label>
+      <select id="size">
+        <option value="5">5 × 5 — tiny</option>
+        <option value="7">7 × 7 — small</option>
+        <option value="9" selected>9 × 9 — medium</option>
+        <option value="11">11 × 11 — large</option>
+        <option value="13">13 × 13 — huge</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="seed">Seed</label>
+      <input id="seed" type="text" placeholder="random" autocomplete="off" spellcheck="false">
+    </div>
+
+    <button id="newBtn" class="primary">New puzzle</button>
+    <button id="resetBtn">Reset</button>
+
+    <div class="stats">
+      <div>Moves: <b id="moves">0</b></div>
+      <div class="par">Par: <b id="par">–</b></div>
+      <div class="grow"><span id="status" class="status"></span></div>
+    </div>
+
+    <div class="field">
+      <label for="code">Puzzle code</label>
+      <div class="coderow">
+        <input id="code" type="text" readonly spellcheck="false">
+        <button id="copyBtn" title="Copy code">⧉</button>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="loadCode">Load a code</label>
+      <div class="coderow">
+        <input id="loadCode" type="text" placeholder="paste code…" spellcheck="false">
+        <button id="loadBtn">Load</button>
+      </div>
+    </div>
+
+    <div class="dpad">
+      <button class="up"    data-dir="0" aria-label="Up">▲</button>
+      <button class="left"  data-dir="2" aria-label="Left">◀</button>
+      <button class="down"  data-dir="1" aria-label="Down">▼</button>
+      <button class="right" data-dir="3" aria-label="Right">▶</button>
+    </div>
+
+    <p class="hint">Arrow keys / WASD, or the buttons above.</p>
+  </aside>
+
+  <main id="board"><canvas id="maze"></canvas></main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* =====================================================================
+     Seeded PRNG  (xmur3 hash -> mulberry32)
+     ===================================================================== */
+  function xmur3(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
+      h = (h << 13) | (h >>> 19);
+    }
+    return function () {
+      h = Math.imul(h ^ (h >>> 16), 2246822507);
+      h = Math.imul(h ^ (h >>> 13), 3266489909);
+      h ^= h >>> 16;
+      return h >>> 0;
+    };
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function makeRng(seedStr) {
+    const h = xmur3(String(seedStr));
+    return mulberry32(h());
+  }
+  function randSeed() {
+    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+    let s = '';
+    for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+    return s;
+  }
+
+  /* =====================================================================
+     Constants
+     ===================================================================== */
+  // 0 = up, 1 = down, 2 = left, 3 = right
+  const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  const OPP  = [1, 0, 3, 2];
+
+  const PALETTE = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b',
+                   '#a855f7', '#ec4899', '#14b8a6', '#f97316'];
+
+  const WALL_COLOR  = '#26324a';
+  const FLOOR_COLOR = '#e9eef7';
+
+  const MIN_SOLUTION = 5;    // reject puzzles easier than this
+  const MAX_STATES   = 30000;
+  const MIN_SEPARATION = 4;  // minimum maze-distance between robot and shelter
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  /* =====================================================================
+     Puzzle generation
+     ---------------------------------------------------------------------
+     Each room is a perfect corridor maze (randomised DFS spanning tree).
+     One shared "solution word" is chosen for the whole puzzle.  For every
+     robot we then pick a start cell whose walk under that word ends far
+     away *inside the maze* (BFS distance), so robots and shelters are
+     never neighbours but still always solvable by the same word.
+     ===================================================================== */
+
+  function carveRoom(grid, W, ox, oy, roomSize, rnd) {
+    const c = (roomSize + 1) >> 1;            // cells per side
+    const visited = new Uint8Array(c * c);
+    const stack = [[0, 0]];
+    visited[0] = 1;
+    grid[oy * W + ox] = 0;                    // open the (0,0) cell
+
+    while (stack.length) {
+      const top = stack[stack.length - 1];
+      const cx = top[0], cy = top[1];
+      const opts = [];
+      for (let d = 0; d < 4; d++) {
+        const nx = cx + DIRS[d][0], ny = cy + DIRS[d][1];
+        if (nx >= 0 && nx < c && ny >= 0 && ny < c && !visited[ny * c + nx]) {
+          opts.push([nx, ny]);
+        }
+      }
+      if (!opts.length) { stack.pop(); continue; }
+      const pick = opts[(rnd() * opts.length) | 0];
+      const nx = pick[0], ny = pick[1];
+      visited[ny * c + nx] = 1;
+      grid[(oy + 2 * ny) * W + (ox + 2 * nx)] = 0;      // the cell itself
+      grid[(oy + cy + ny) * W + (ox + cx + nx)] = 0;    // wall between
+      stack.push([nx, ny]);
+    }
+  }
+
+  // Apply the shared word to a cell, honouring walls.
+  function walkEnd(grid, W, x, y, word) {
+    for (let i = 0; i < word.length; i++) {
+      const d = word[i];
+      const nx = x + DIRS[d][0], ny = y + DIRS[d][1];
+      if (grid[ny * W + nx] === 0) { x = nx; y = ny; }
+    }
+    return [x, y];
+  }
+
+  // BFS inside one room; returns Int32Array of distances indexed by
+  // (y - oy) * roomSize + (x - ox), -1 when unreachable.
+  function bfsRoom(grid, W, ox, oy, roomSize, tx, ty) {
+    const n = roomSize * roomSize;
+    const dist = new Int32Array(n).fill(-1);
+    const q = new Int32Array(n);
+    let head = 0, tail = 0;
+    const start = (ty - oy) * roomSize + (tx - ox);
+    dist[start] = 0;
+    q[tail++] = start;
+
+    while (head < tail) {
+      const cur = q[head++];
+      const cx = ox + (cur % roomSize);
+      const cy = oy + ((cur / roomSize) | 0);
+      const d = dist[cur];
+      for (let k = 0; k < 4; k++) {
+        const nx = cx + DIRS[k][0], ny = cy + DIRS[k][1];
+        if (nx < ox || nx >= ox + roomSize || ny < oy || ny >= oy + roomSize) continue;
+        if (grid[ny * W + nx] !== 0) continue;
+        const idx = (ny - oy) * roomSize + (nx - ox);
+        if (dist[idx] === -1) { dist[idx] = d + 1; q[tail++] = idx; }
+      }
+    }
+    return dist;
+  }
+
+  // One attempt at building a puzzle from a given rng stream.
+  function tryGenerate(rnd, numRobots, roomSize) {
+    const roomCols = Math.ceil(Math.sqrt(numRobots));
+    const roomRows = Math.ceil(numRobots / roomCols);
+    const W = roomCols * (roomSize + 1) + 1;
+    const H = roomRows * (roomSize + 1) + 1;
+
+    const grid = new Uint8Array(W * H).fill(1);   // 1 = wall, 0 = floor
+
+    // ---- the shared secret word that guarantees solvability ----
+    const L = 9 + ((rnd() * 4) | 0);
+    const word = [];
+    for (let i = 0; i < L; i++) {
+      let d;
+      do { d = (rnd() * 4) | 0; } while (i > 0 && d === OPP[word[i - 1]]);
+      word.push(d);
+    }
+
+    const robots = [];
+
+    for (let r = 0; r < numRobots; r++) {
+      const rx = r % roomCols;
+      const ry = (r / roomCols) | 0;
+      const ox = 1 + rx * (roomSize + 1);
+      const oy = 1 + ry * (roomSize + 1);
+
+      carveRoom(grid, W, ox, oy, roomSize, rnd);
+
+      // collect open cells of this room
+      const cells = [];
+      for (let y = 0; y < roomSize; y++) {
+        for (let x = 0; x < roomSize; x++) {
+          if (grid[(oy + y) * W + (ox + x)] === 0) cells.push([ox + x, oy + y]);
+        }
+      }
+
+      // walk-end for every cell, grouped by destination
+      const groups = new Map();
+      for (let i = 0; i < cells.length; i++) {
+        const s = cells[i];
+        const e = walkEnd(grid, W, s[0], s[1], word);
+        const key = (e[1] - oy) * roomSize + (e[0] - ox);
+        let g = groups.get(key);
+        if (!g) { g = { ex: e[0], ey: e[1], starts: [] }; groups.set(key, g); }
+        g.starts.push(s);
+      }
+
+      // one BFS per distinct destination; keep the start/shelter pairs
+      let best = -1;
+      const choices = [];
+      for (const g of groups.values()) {
+        const dist = bfsRoom(grid, W, ox, oy, roomSize, g.ex, g.ey);
+        for (let i = 0; i < g.starts.length; i++) {
+          const s = g.starts[i];
+          const d = dist[(s[1] - oy) * roomSize + (s[0] - ox)];
+          if (d > best) best = d;
+          choices.push({ sx: s[0], sy: s[1], tx: g.ex, ty: g.ey, d: d });
+        }
+      }
+
+      if (best < MIN_SEPARATION) return null;   // this word is too "sticky"
+
+      // prefer the farthest pairs, but keep some randomness
+      const threshold = Math.max(MIN_SEPARATION, Math.ceil(best * 0.7));
+      const pool = [];
+      for (let i = 0; i < choices.length; i++) {
+        if (choices[i].d >= threshold) pool.push(choices[i]);
+      }
+
+      const pick = pool[(rnd() * pool.length) | 0];
+      robots.push({
+        sx: pick.sx, sy: pick.sy,
+        x:  pick.sx, y:  pick.sy,
+        tx: pick.tx, ty: pick.ty
+      });
+    }
+
+    return { W, H, grid, robots, word };
+  }
+
+  /* ---------- shortest joint solution (also used as "par") ----------
+     Returns the optimal number of moves, or -1 if the search budget was
+     exhausted before the goal was reached (par then shows as "–"). */
+  function shortestSolution(W, grid, robots, maxStates, maxDepth) {
+    const n = robots.length;
+    const goal = robots.map(r => r.ty * W + r.tx).join(',');
+    const startKey = robots.map(r => r.sy * W + r.sx).join(',');
+    if (startKey === goal) return 0;
+
+    const visited = new Set([startKey]);
+    let frontier = [robots.map(r => [r.sx, r.sy])];
+
+    for (let depth = 1; depth <= maxDepth; depth++) {
+      const next = [];
+      for (let fi = 0; fi < frontier.length; fi++) {
+        const st = frontier[fi];
+        for (let d = 0; d < 4; d++) {
+          const dx = DIRS[d][0], dy = DIRS[d][1];
+          const ns = new Array(n);
+          let key = '';
+          for (let i = 0; i < n; i++) {
+            const x = st[i][0], y = st[i][1];
+            let nx = x, ny = y;
+            if (grid[(y + dy) * W + (x + dx)] === 0) { nx = x + dx; ny = y + dy; }
+            ns[i] = [nx, ny];
+            key += (i ? ',' : '') + (ny * W + nx);
+          }
+          if (key === goal) return depth;
+          if (!visited.has(key)) {
+            visited.add(key);
+            next.push(ns);
+          }
+        }
+        if (visited.size > maxStates) return -1;
+      }
+      if (!next.length) return -1;
+      frontier = next;
+    }
+    return -1;
+  }
+
+  function generatePuzzle(seed, numRobots, roomSize) {
+    let fallback = null;
+
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const rnd = makeRng(seed + '#' + attempt);
+      const p = tryGenerate(rnd, numRobots, roomSize);
+      if (!p) continue;
+
+      const len = shortestSolution(p.W, p.grid, p.robots, MAX_STATES, 18);
+      p.par = len;                                   // store par on the puzzle
+      if (!fallback) fallback = p;
+
+      if (len === 0) continue;                        // already solved
+      if (len > 0 && len < MIN_SOLUTION) continue;    // far too easy
+      return p;                                       // good (or unknown)
+    }
+
+    if (fallback) return fallback;
+
+    // Extremely unlikely safety net.
+    for (let i = 100; i < 400; i++) {
+      const p = tryGenerate(makeRng(seed + '#' + i), numRobots, roomSize);
+      if (p) {
+        p.par = shortestSolution(p.W, p.grid, p.robots, MAX_STATES, 18);
+        return p;
+      }
+    }
+    return null;
+  }
+
+  /* =====================================================================
+     Code encoding (base64url of a tiny JSON payload)
+     ===================================================================== */
+  function encodeCode(obj) {
+    const json = JSON.stringify(obj);
+    const utf8 = unescape(encodeURIComponent(json));
+    return btoa(utf8).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function decodeCode(code) {
+    let s = String(code).trim().replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    const utf8 = atob(s);
+    return JSON.parse(decodeURIComponent(escape(utf8)));
+  }
+
+  /* =====================================================================
+     DOM / canvas
+     ===================================================================== */
+  const canvas   = document.getElementById('maze');
+  const ctx      = canvas.getContext('2d');
+  const boardEl  = document.getElementById('board');
+  const movesEl  = document.getElementById('moves');
+  const parEl    = document.getElementById('par');
+  const statusEl = document.getElementById('status');
+  const seedEl   = document.getElementById('seed');
+  const robotsEl = document.getElementById('robots');
+  const sizeEl   = document.getElementById('size');
+  const codeEl   = document.getElementById('code');
+  const loadEl   = document.getElementById('loadCode');
+
+  const state = {
+    puzzle: null,
+    moves: 0,
+    solved: false,
+    cellSize: 16
+  };
+
+  // True when the user has edited the seed field since the last generation.
+  let seedDirty = false;
+  seedEl.addEventListener('input', function () { seedDirty = true; });
+
+  /* -------------------- drawing -------------------- */
+  function roundRectPath(c, x, y, w, h, r) {
+    if (typeof c.roundRect === 'function') { c.beginPath(); c.roundRect(x, y, w, h, r); return; }
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function fitCanvas() {
+    const p = state.puzzle;
+    if (!p) return;
+    const availW = Math.max(60, boardEl.clientWidth  - 20);
+    const availH = Math.max(60, boardEl.clientHeight - 20);
+    const cs = Math.max(5, Math.floor(Math.min(availW / p.W, availH / p.H)));
+    state.cellSize = cs;
+
+    const w = cs * p.W, h = cs * p.H;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.style.width  = w + 'px';
+    canvas.style.height = h + 'px';
+    canvas.width  = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function draw() {
+    const p = state.puzzle;
+    if (!p) return;
+
+    const cs = state.cellSize;
+    const W = p.W, H = p.H, grid = p.grid, robots = p.robots;
+
+    // floor
+    ctx.fillStyle = FLOOR_COLOR;
+    ctx.fillRect(0, 0, W * cs, H * cs);
+
+    // walls
+    ctx.fillStyle = WALL_COLOR;
+    for (let y = 0; y < H; y++) {
+      const row = y * W;
+      for (let x = 0; x < W; x++) {
+        if (grid[row + x]) ctx.fillRect(x * cs, y * cs, cs, cs);
+      }
+    }
+
+    // shelters
+    for (let i = 0; i < robots.length; i++) {
+      const r = robots[i];
+      const color = PALETTE[i % PALETTE.length];
+      const cx = r.tx * cs + cs / 2;
+      const cy = r.ty * cs + cs / 2;
+      const s = cs * 0.66;
+
+      ctx.save();
+      roundRectPath(ctx, cx - s / 2, cy - s / 2, s, s, Math.max(2, cs * 0.16));
+      ctx.globalAlpha = 0.22;
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = Math.max(1.4, cs * 0.09);
+      ctx.strokeStyle = color;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // robots
+    for (let i = 0; i < robots.length; i++) {
+      const r = robots[i];
+      const color = PALETTE[i % PALETTE.length];
+      const cx = r.x * cs + cs / 2;
+      const cy = r.y * cs + cs / 2;
+      const rad = cs * 0.33;
+      const home = (r.x === r.tx && r.y === r.ty);
+
+      ctx.save();
+      if (state.solved) {
+        ctx.shadowColor = '#fbbf24';
+        ctx.shadowBlur = cs * 0.9;
+      }
+      ctx.beginPath();
+      ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+      ctx.lineWidth = Math.max(1.2, cs * 0.08);
+      ctx.strokeStyle = home ? '#0b1220' : '#ffffff';
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /* -------------------- HUD -------------------- */
+  function updateHUD() {
+    movesEl.textContent = state.moves;
+
+    const p = state.puzzle;
+    if (p && typeof p.par === 'number' && p.par >= 0) {
+      parEl.textContent = p.par;
+    } else {
+      parEl.textContent = '–';
+    }
+
+    if (state.solved) {
+      const par = (p && p.par >= 0) ? p.par : null;
+      let extra = '';
+      if (par !== null) {
+        if (state.moves === par) extra = ' — perfect!';
+        else extra = ' (par ' + par + ')';
+      }
+      statusEl.textContent = 'Solved in ' + state.moves + ' moves' + extra + ' 🎉';
+      statusEl.className = 'status win';
+    } else {
+      statusEl.textContent = '';
+      statusEl.className = 'status';
+    }
+  }
+
+  /* -------------------- game logic -------------------- */
+  function doMove(dir) {
+    const p = state.puzzle;
+    if (!p || state.solved) return;
+
+    const dx = DIRS[dir][0], dy = DIRS[dir][1];
+    for (let i = 0; i < p.robots.length; i++) {
+      const r = p.robots[i];
+      if (p.grid[(r.y + dy) * p.W + (r.x + dx)] === 0) {
+        r.x += dx; r.y += dy;
+      }
+    }
+    state.moves++;
+
+    let all = true;
+    for (let i = 0; i < p.robots.length; i++) {
+      const r = p.robots[i];
+      if (r.x !== r.tx || r.y !== r.ty) { all = false; break; }
+    }
+    state.solved = all;
+
+    updateHUD();
+    draw();
+  }
+
+  function resetPuzzle() {
+    const p = state.puzzle;
+    if (!p) return;
+    for (let i = 0; i < p.robots.length; i++) {
+      const r = p.robots[i];
+      r.x = r.sx; r.y = r.sy;
+    }
+    state.moves = 0;
+    state.solved = false;
+    updateHUD();
+    draw();
+  }
+
+  function newPuzzle(seed, numRobots, roomSize) {
+    const p = generatePuzzle(seed, numRobots, roomSize);
+    if (!p) return;
+
+    p.seed = seed;
+    p.numRobots = numRobots;
+    p.roomSize = roomSize;
+    for (let i = 0; i < p.robots.length; i++) {
+      const r = p.robots[i];
+      r.x = r.sx; r.y = r.sy;
+    }
+
+    state.puzzle = p;
+    state.moves = 0;
+    state.solved = false;
+
+    seedEl.value = seed;
+    seedDirty = false;                       // field now mirrors the puzzle
+    robotsEl.value = numRobots;
+    sizeEl.value = String(roomSize);
+    codeEl.value = encodeCode({ r: numRobots, s: roomSize, d: seed });
+
+    fitCanvas();
+    updateHUD();
+    draw();
+  }
+
+  /* -------------------- UI wiring -------------------- */
+  document.getElementById('newBtn').addEventListener('click', function () {
+    const typed = seedEl.value.trim();
+    // Use the typed seed only if the user actually edited the field;
+    // otherwise roll a fresh random seed.
+    const seed = (seedDirty && typed) ? typed : randSeed();
+    const n = clamp(parseInt(robotsEl.value, 10) || 4, 1, 8);
+    const s = parseInt(sizeEl.value, 10) || 9;
+    newPuzzle(seed, n, s);
+  });
+
+  document.getElementById('resetBtn').addEventListener('click', resetPuzzle);
+
+  document.getElementById('copyBtn').addEventListener('click', function () {
+    const v = codeEl.value;
+    if (!v) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(v).catch(function () {});
+    }
+    codeEl.select();
+  });
+
+  document.getElementById('loadBtn').addEventListener('click', function () {
+    const raw = loadEl.value.trim();
+    if (!raw) return;
+    try {
+      const o = decodeCode(raw);
+      const n = clamp(parseInt(o.r, 10) || 1, 1, 8);
+      let s = parseInt(o.s, 10) || 9;
+      if (s % 2 === 0) s += 1;
+      s = clamp(s, 5, 13);
+      const seed = String(o.d == null ? '' : o.d);
+      newPuzzle(seed, n, s);
+      loadEl.value = '';
+    } catch (err) {
+      statusEl.textContent = 'Invalid code';
+      statusEl.className = 'status';
+      setTimeout(updateHUD, 1800);
+    }
+  });
+
+  loadEl.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') document.getElementById('loadBtn').click();
+  });
+
+  // D-pad
+  const dpadButtons = document.querySelectorAll('.dpad button');
+  for (let i = 0; i < dpadButtons.length; i++) {
+    dpadButtons[i].addEventListener('click', function () {
+      doMove(parseInt(this.getAttribute('data-dir'), 10));
+    });
+  }
+
+  // Keyboard
+  document.addEventListener('keydown', function (e) {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA')) return;
+
+    let d = -1;
+    switch (e.key) {
+      case 'ArrowUp':    case 'w': case 'W': d = 0; break;
+      case 'ArrowDown':  case 's': case 'S': d = 1; break;
+      case 'ArrowLeft':  case 'a': case 'A': d = 2; break;
+      case 'ArrowRight': case 'd': case 'D': d = 3; break;
+    }
+    if (d >= 0) { e.preventDefault(); doMove(d); }
+  });
+
+  // Resize
+  let resizeTimer = null;
+  window.addEventListener('resize', function () {
+    if (resizeTimer) clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      fitCanvas();
+      draw();
+    }, 80);
+  });
+
+  /* -------------------- boot -------------------- */
+  newPuzzle(randSeed(), 4, 9);
+
+})();
+</script>
+</body>
+</html>
