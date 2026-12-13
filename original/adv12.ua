@@ -1,7 +1,7 @@
 °/$"_\n\n_"&fras"adv12.txt"
 ParseMap ← ⊜∘⊸≠@\n
 Init     ← ⍢(⊃⋅∘∘⊟₃∩₃□◇(⊡¯3)⊙∩◇ParseMap°⊟₃⊃↙₃↘₃|≠0⧻)
-Index    ← ⊙◌≡≡⊢≡(⊟₃⊃(∘|⍚˜⊗⋅⊙⋅¤|⋅⋅⊙∘)°⊟₃)⟜(¤≡⊢)
+Index    ← ⊙◌≡≡⊢≡(⊟₃⊃(∘|⍚˜⋉⋅⊙⋅¤|⋅⋅⊙∘)°⊟₃)⟜(¤≡⊢)
 
 # Big simplification: as in the example,
 # usable exits are always come at the middle of the edges
@@ -24,5 +24,5 @@ Cost′ ← ≡⊡°⊏≡⊡Exit⊙¤⊸⧻⍥Step′∞
 Dist′ ← ⍜⊡⋅∘⊃(⊡⊙(Exit⧻)|⋅(˜↯∞˜⊂4△)|⊡⟜(⊡⊡⊡⊙(Exit⊸⧻))|⋅⊙∘)
 AllD′ ← ≡◇(Cost′Dist′)⇡4⊡1⊙¤
 
-⟜(◇˜⊗@T≡⊢)Init
+⟜(◇˜⋉@T≡⊢)Init
 ⊡3_1˜⊡◌⍥(⟜(≡◇AllD′⊙¤))9⟜≡AllD Index
