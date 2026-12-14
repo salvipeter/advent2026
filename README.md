@@ -23,3 +23,8 @@ Notes:
 - *Day 12*: This was a tough one to think about, but it shows the
   power of Uiua that even my initial working code was <20 lines long...
   and just look at the refactored version!
+
+The BQN versions of Days 9-12 were LLM-generated, with mostly only stylistic changes by me.
+For tacit programming, Uiua is much simpler (for me, at least): the implicit stack is 
+easier to comprehend than the combinators and trains, and the limitation to only two
+operands (one from the left and one from the right) feels somewhat constraining.
